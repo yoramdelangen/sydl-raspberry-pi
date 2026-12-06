@@ -1,0 +1,8 @@
+services:
+  stremio-server:
+    volumes:
+      - ./data/stremio-server:/app/config
+
+  magnetio-redis:
+    volumes:
+      - ./data/magnetio-redis:/data

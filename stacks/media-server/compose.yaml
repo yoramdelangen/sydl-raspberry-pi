@@ -2,105 +2,55 @@ name: media-server
 
 services:
   stremio-server:
-    image: stremio/server:v4.22.0
     container_name: stremio-server
+    image: stremio/server:v4.22.0
     restart: unless-stopped
     environment:
       APP_PATH: /app/config
     ports:
-      - "${STREMIO_HTTP_PORT:-11470}:11470"
-      - "${STREMIO_HTTPS_PORT:-12470}:12470"
+      - 11470:11470
+      - 12470:12470
     volumes:
-      - type: bind
-        source: /srv/mediaserver/stremio-server
-        target: /app/config
-        bind:
-          create_host_path: true
+      - /srv/mediaserver/stremio-server:/app/config
 
   magnetio-redis:
-    image: redis:7.4-alpine
     container_name: magnetio-redis
+    image: redis:7.4-alpine
     restart: unless-stopped
-    command:
-      - redis-server
-      - --save
-      - "60"
-      - "1"
-      - --loglevel
-      - warning
-      - --maxmemory
-      - 256mb
-      - --maxmemory-policy
-      - allkeys-lru
-      - --requirepass
-      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command: redis-server --save 60 1 --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD:?}
     volumes:
-      - type: bind
-        source: /srv/mediaserver/magnetio-redis
-        target: /data
-        bind:
-          create_host_path: true
-    networks:
-      - magnetio
+      - /srv/mediaserver/magnetio-redis:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      test: redis-cli -a ${REDIS_PASSWORD} ping
 
   magnetio-scraper:
-    image: magnetio-scraper:1.2.0
-    build:
-      context: "https://github.com/peterdsp/Magnetio.git#v1.2.0:scraper"
-      dockerfile: Dockerfile
     container_name: magnetio-scraper
+    image: magnetio-scraper:1.2.0
+    build: https://github.com/peterdsp/Magnetio.git#v1.2.0:scraper
     restart: unless-stopped
     environment:
-      PORT: "8080"
       REDIS_URI: redis://:${REDIS_PASSWORD}@magnetio-redis:6379
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      PREWARM_ENABLED: "false"
+      PREWARM_ENABLED: false
     depends_on:
       magnetio-redis:
         condition: service_healthy
-    networks:
-      - magnetio
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
+      test: wget -qO- http://localhost:8080/health
 
   magnetio-addon:
-    image: magnetio-addon:1.2.0
-    build:
-      context: "https://github.com/peterdsp/Magnetio.git#v1.2.0:addon"
-      dockerfile: Dockerfile
     container_name: magnetio-addon
+    image: magnetio-addon:1.2.0
+    build: https://github.com/peterdsp/Magnetio.git#v1.2.0:addon
     restart: unless-stopped
     environment:
-      PORT: "7000"
       REDIS_URI: redis://:${REDIS_PASSWORD}@magnetio-redis:6379
       SCRAPER_URL: http://magnetio-scraper:8080
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      METRICS_USER: ${METRICS_USER:-admin}
-      METRICS_PASSWORD: ${METRICS_PASSWORD:?Set METRICS_PASSWORD in .env}
+      METRICS_PASSWORD: ${METRICS_PASSWORD:?}
       ADDON_PUBLIC_URL: ${ADDON_PUBLIC_URL:-}
     ports:
-      - "127.0.0.1:${MAGNETIO_PORT:-7000}:7000"
+      - 127.0.0.1:7000:7000
     depends_on:
-      magnetio-redis:
-        condition: service_healthy
       magnetio-scraper:
         condition: service_healthy
-    networks:
-      - magnetio
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:7000/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-
-networks:
-  magnetio:
-    driver: bridge
+      test: wget -qO- http://localhost:7000/health
