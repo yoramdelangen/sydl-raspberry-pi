@@ -6,6 +6,7 @@ V_DATA=/srv/dockhand
 
 docker run -d \
   --name dockhand \
+  --network host \
   -p "$PORT:3000" \
   -v /var/run/docker.sock:/var/run/docker.sock:Z \
   -v "$V_DATA:/opt/dockhand" \
