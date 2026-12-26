@@ -1,0 +1,35 @@
+services:
+  arcane:
+    image: ghcr.io/getarcaneapp/manager:latest
+    container_name: arcane
+    ports:
+      - '3552:3552'
+    security_opt:
+      - label:disable
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - arcane-data:/app/data
+    environment:
+      - ARCANE_APP_URL=https://arcane.sydl.nl
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Amsterdam
+      - ARCANE_ENCRYPTION_KEY_FILE=/run/secrets/arcane_encryption_key
+    secrets:
+      - arcane_encryption_key
+    cgroup: host
+    healthcheck:
+      test: ['CMD', './arcane', 'health', '--timeout', '2s']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  arcane-data:
+
+secrets:
+  arcane_encryption_key:
+    file: /opt/arcane/arcane_encryption_key
+
