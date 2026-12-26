@@ -1,4 +1,5 @@
-TOKEN=${1:-}
+read -r -s -p "Secret token: " TOKEN
+printf '\n'
 
 if [ -z "$TOKEN" ]; then
     echo "Missing token argument"
